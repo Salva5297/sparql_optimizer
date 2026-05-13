@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPARQL Optimizer & Analyzer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <!-- D3.js for tree visualization -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar / Settings -->
+        <aside class="sidebar glass-panel">
+            <div class="logo">
+                <div class="logo-icon"></div>
+                <h1>SPARQL Optimizer</h1>
+            </div>
+
+            <div class="settings-section">
+                <h3>Configuración</h3>
+                
+                <div class="form-group">
+                    <label for="triplestore-url">Triplestore Endpoint</label>
+                    <input type="text" id="triplestore-url" value="https://dbpedia.org/sparql" placeholder="http://...">
+                    <button id="btn-check-ts" class="btn btn-small">Verificar</button>
+                    <span id="ts-status" class="status-indicator"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="llm-url">LLM Endpoint (Ollama/LM Studio)</label>
+                    <input type="text" id="llm-url" value="http://localhost:11434/v1" placeholder="http://localhost:11434/v1">
+                    <button id="btn-check-llm" class="btn btn-small">Verificar</button>
+                    <span id="llm-status" class="status-indicator"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="llm-model">Modelo LLM</label>
+                    <input type="text" id="llm-model" value="llama3" placeholder="llama3, mistral, etc.">
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Tabs Navigation -->
+            <nav class="tabs glass-panel">
+                <button class="tab-btn active" data-target="tab-algebra">Álgebra SPARQL</button>
+                <button class="tab-btn" data-target="tab-optimize">Optimizador</button>
+                <button class="tab-btn" data-target="tab-nl">NL → SPARQL</button>
+            </nav>
+
+            <!-- Tab 1: Algebra -->
+            <section id="tab-algebra" class="tab-content active glass-panel">
+                <div class="split-view">
+                    <div class="editor-pane">
+                        <h3>Input Query</h3>
+                        <textarea id="algebra-input" spellcheck="false">SELECT ?s ?p ?o WHERE {
+  ?s ?p ?o .
+  ?s a <http://dbpedia.org/ontology/Person> .
+} LIMIT 10</textarea>
+                        <button id="btn-analyze" class="btn btn-primary">Generar Álgebra</button>
+                    </div>
+                    <div class="visualizer-pane">
+                        <h3>Árbol de Álgebra</h3>
+                        <div id="tree-container-algebra" class="tree-container">
+                            <div class="placeholder-text">El árbol se mostrará aquí</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab 2: Optimizer -->
+            <section id="tab-optimize" class="tab-content glass-panel">
+                <div class="split-view">
+                    <div class="editor-pane">
+                        <h3>Query a Optimizar</h3>
+                        <textarea id="optimize-input" spellcheck="false">SELECT ?s ?name WHERE {
+  ?s <http://xmlns.com/foaf/0.1/name> ?name .
+  ?s a <http://dbpedia.org/ontology/Scientist> .
+} LIMIT 10</textarea>
+                        <button id="btn-optimize" class="btn btn-primary">Optimizar Query</button>
+                        
+                        <div id="optimization-timeline" class="timeline-container hidden">
+                            <!-- Timeline items injected here -->
+                        </div>
+                    </div>
+                    <div class="visualizer-pane">
+                        <h3>Mejor Query Optimizada</h3>
+                        <pre id="optimized-query-output" class="code-output">Esperando optimización...</pre>
+                        
+                        <h3>Árbol Optimizado</h3>
+                        <div id="tree-container-optimize" class="tree-container small-tree">
+                            <div class="placeholder-text">El árbol se mostrará aquí</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab 3: NL to SPARQL -->
+            <section id="tab-nl" class="tab-content glass-panel">
+                <div class="split-view">
+                    <div class="editor-pane">
+                        <h3>Pregunta en Lenguaje Natural</h3>
+                        <textarea id="nl-input" placeholder="Ej: Dime los nombres de 10 científicos..."></textarea>
+                        <button id="btn-nl-generate" class="btn btn-primary">Generar SPARQL</button>
+                        
+                        <div id="nl-status-container" class="mt-4 hidden">
+                            <div class="loader"></div> <span id="nl-status-text">Generando...</span>
+                        </div>
+                    </div>
+                    <div class="visualizer-pane">
+                        <h3>Query Generada & Optimizada</h3>
+                        <pre id="nl-query-output" class="code-output">Esperando generación...</pre>
+                        
+                        <h3>Árbol de la Query</h3>
+                        <div id="tree-container-nl" class="tree-container small-tree">
+                            <div class="placeholder-text">El árbol se mostrará aquí</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Results Table (Bottom Panel) -->
+            <section class="results-panel glass-panel">
+                <div class="results-header">
+                    <h3>Resultados de Ejecución <span id="execution-time" class="badge hidden">0ms</span></h3>
+                    <button id="btn-execute-current" class="btn btn-secondary">Ejecutar Query Actual</button>
+                </div>
+                <div class="table-container">
+                    <table id="results-table">
+                        <thead>
+                            <tr id="results-thead-tr">
+                                <th>Esperando ejecución...</th>
+                            </tr>
+                        </thead>
+                        <tbody id="results-tbody">
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay hidden">
+        <div class="spinner"></div>
+        <div id="loading-text" class="loading-text">Procesando...</div>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
